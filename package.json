@@ -1,0 +1,14 @@
+{
+  "name": "social-media-helper",
+  "version": "1.0.0",
+  "description": "Social Media Helper — a working SMM panel / social growth exchange demo.",
+  "main": "server.js",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "seed": "node db/seed.js"
+  },
+  "dependencies": {}
+}

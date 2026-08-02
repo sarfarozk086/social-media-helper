@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard — Social Media Helper</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+<style>
+  .balance-card{ display:flex; justify-content:space-between; align-items:center; }
+  .balance-card .amt{ font-family:'IBM Plex Mono', monospace; font-size:34px; color:var(--green); font-weight:600; }
+  .topup-row{ display:flex; gap:10px; margin-top:14px; }
+  .topup-row input{ flex:1; }
+  .qty-row{ display:flex; align-items:center; gap:10px; }
+  .qty-btn{ width:38px; height:38px; border-radius:8px; border:1px solid var(--line-strong); background:var(--panel-2); color:var(--text); font-size:16px; cursor:pointer; }
+</style>
+</head>
+<body>
+<nav>
+  <a href="/" class="logo"><span class="dot"></span> <span data-site-name>SOCIAL MEDIA HELPER</span></a>
+  <div class="navlinks"><a href="/#exchange">Exchange</a></div>
+  <div class="navcta" id="navcta"></div>
+</nav>
+<div id="announcementBanner"></div>
+
+<div class="wrap" id="app" style="display:none;">
+  <h2 style="font-size:28px; margin-bottom:24px;">Your dashboard</h2>
+
+  <div class="grid-2 mb">
+    <div class="card balance-card">
+      <div>
+        <div class="muted mono" style="font-size:11px; text-transform:uppercase;">Balance</div>
+        <div class="amt" id="balanceAmt">₹0.00</div>
+      </div>
+      <div style="flex:1; max-width:280px;">
+        <div class="topup-row">
+          <input type="number" id="topupAmt" placeholder="Amount in ₹" min="1" step="1">
+          <a class="btn btn-solid" id="payLinkBtn" target="_blank" rel="noopener" style="white-space:nowrap;">Pay now</a>
+        </div>
+        <div class="muted" style="font-size:11px; margin-top:6px;">Opens our Razorpay payment page in a new tab.</div>
+        <div class="muted" style="font-size:11.5px; margin-top:6px;" id="tierHint">Top up ₹500+ for a bonus — bigger top-ups earn a bigger bonus.</div>
+        <button class="btn" id="submitPaidBtn" style="width:100%; margin-top:10px;">I've paid — submit for review</button>
+        <div class="error" id="fundErr" style="font-size:11.5px;"></div>
+        <div class="success" id="fundMsg" style="font-size:11.5px;"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="muted mono mb" style="font-size:11px; text-transform:uppercase;">Your progress</div>
+      <div id="levelBarHost"></div>
+      <div class="muted" style="font-size:12px; margin-top:12px;">Levels up automatically as your lifetime order total grows. Higher levels are a badge only for now — hook up perks in the admin settings if you want to attach real ones.</div>
+    </div>
+  </div>
+
+  <div class="grid-2 mb">
+    <div class="card">
+      <div class="muted mono mb" style="font-size:11px; text-transform:uppercase;">Pending payment requests</div>
+      <div id="fundRequestsBody" class="muted" style="font-size:13px;">No pending requests.</div>
+    </div>
+
+    <div class="card">
+      <div class="muted mono mb" style="font-size:11px; text-transform:uppercase;">Place an order</div>
+      <div class="field">
+        <label>Service</label>
+        <select id="serviceSelect"></select>
+      </div>
+      <div class="field">
+        <label>Profile / post link</label>
+        <input type="text" id="linkInput" placeholder="https://instagram.com/yourhandle">
+      </div>
+      <div class="field">
+        <label>Quantity</label>
+        <div class="qty-row">
+          <button class="qty-btn" id="qtyMinus">−</button>
+          <input type="number" id="qtyInput" value="1000" step="100">
+          <button class="qty-btn" id="qtyPlus">+</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Coupon code (optional)</label>
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="couponInput" placeholder="e.g. WELCOME10" style="text-transform:uppercase;">
+          <button class="btn" id="applyCouponBtn" style="white-space:nowrap;">Apply</button>
+        </div>
+        <div id="couponMsg" style="font-size:12px; margin-top:6px;"></div>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; color:var(--muted); margin-top:14px;">
+        <span>Subtotal</span><span class="mono" id="orderSubtotal">₹0.00</span>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; color:var(--green); margin:4px 0;">
+        <span id="discountLabel" style="display:none;">Discount</span><span class="mono" id="orderDiscount" style="display:none;">-₹0.00</span>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin:10px 0 14px;">
+        <span class="muted" style="font-size:12px;">Total</span>
+        <span class="mono" id="orderTotal" style="font-size:20px; color:var(--green);">₹0.00</span>
+      </div>
+      <div class="error" id="orderErr"></div>
+      <button class="btn btn-solid" style="width:100%;" id="placeOrderBtn">Place order</button>
+    </div>
+  </div>
+
+  <div class="card mb" id="referralCard" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
+    <div>
+      <div class="muted mono" style="font-size:11px; text-transform:uppercase; margin-bottom:6px;">Refer a friend</div>
+      <div style="font-size:14px;">Share your code — they get <b style="color:var(--green);">₹20</b> free, you get <b style="color:var(--green);">₹50</b> when they sign up.</div>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <input readonly id="referralCodeBox" style="width:140px; text-align:center; font-family:'IBM Plex Mono', monospace;">
+      <button class="btn" id="copyReferralBtn">Copy link</button>
+    </div>
+  </div>
+
+  <div class="card mb">
+    <div class="muted mono mb" style="font-size:11px; text-transform:uppercase;">My social account links</div>
+    <p class="muted" style="font-size:12.5px; margin-bottom:14px;">Add the profile or channel links you order growth for — the admin team can see these to help with support.</p>
+    <div style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
+      <input type="text" id="linkPlatformInput" placeholder="Platform (e.g. Instagram)" style="max-width:180px;">
+      <input type="text" id="linkUrlInput" placeholder="https://instagram.com/yourhandle" style="flex:1; min-width:200px;">
+      <button class="btn btn-solid" id="addLinkBtn">Add link</button>
+    </div>
+    <div class="error" id="linkErr"></div>
+    <div id="myLinksBody" class="muted" style="font-size:13px;">No links added yet.</div>
+  </div>
+
+  <h3 style="font-size:18px; margin-bottom:14px;">Order history</h3>
+  <div class="card" style="padding:0; overflow-x:auto;">
+    <table>
+      <thead><tr><th>Service</th><th>Link</th><th>Qty</th><th>Total</th><th>Status</th><th>Placed</th></tr></thead>
+      <tbody id="ordersBody"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="wrap center" id="signedOut" style="display:none;">
+  <p class="muted">You need to log in to view your dashboard.</p>
+  <a href="/login.html" class="btn btn-solid mt" style="display:inline-block;">Log in</a>
+</div>
+
+<script src="/app.js"></script>
+<script>
+  let SERVICES = [];
+  let currentUser = null;
+
+  async function init() {
+    mountNav();
+    currentUser = await getCurrentUser().catch(() => null);
+    if (!currentUser) {
+      document.getElementById('signedOut').style.display = 'block';
+      return;
+    }
+    document.getElementById('app').style.display = 'block';
+    document.getElementById('balanceAmt').textContent = fmtMoney(currentUser.balance);
+    document.getElementById('referralCodeBox').value = currentUser.referral_code || '';
+    document.getElementById('copyReferralBtn').onclick = () => {
+      const link = `${location.origin}/register.html?ref=${currentUser.referral_code}`;
+      navigator.clipboard.writeText(link).then(() => {
+        const btn = document.getElementById('copyReferralBtn');
+        const old = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = old; }, 1500);
+      });
+    };
+    document.getElementById('levelBarHost').innerHTML = levelBarHTML(currentUser.level);
+
+    const settings = await applySiteSettings();
+    document.getElementById('payLinkBtn').href = (settings && settings.payment_link) || 'https://rzp.io/rzp/SOCIALMEDIAHELPER';
+
+    loadFundRequests();
+    loadMyLinks();
+
+    const { services } = await api('/api/services');
+    SERVICES = services;
+    const preselect = new URLSearchParams(location.search).get('service');
+    document.getElementById('serviceSelect').innerHTML = SERVICES.map(s =>
+      `<option value="${s.id}" ${String(s.id) === preselect ? 'selected' : ''}>${s.platform} — ${s.full_label.length > 60 ? s.full_label.slice(0,60)+'…' : s.full_label} (₹${s.price_per_1000.toFixed(2)}/1k)</option>`
+    ).join('');
+
+    updateTotal();
+    loadOrders();
+  }
+
+  let appliedCoupon = null;
+
+  function currentService() {
+    const id = Number(document.getElementById('serviceSelect').value);
+    return SERVICES.find(s => s.id === id);
+  }
+  function updateTotal() {
+    const svc = currentService();
+    const qty = Number(document.getElementById('qtyInput').value || 0);
+    const subtotal = svc ? (svc.price_per_1000 / 1000) * qty : 0;
+    let discount = 0;
+    if (appliedCoupon) {
+      discount = appliedCoupon.type === 'percent' ? subtotal * (appliedCoupon.value / 100) : Math.min(appliedCoupon.value, subtotal);
+    }
+    const total = Math.max(0, subtotal - discount);
+    document.getElementById('orderSubtotal').textContent = fmtMoney(subtotal);
+    document.getElementById('orderTotal').textContent = fmtMoney(total);
+    const discEl = document.getElementById('orderDiscount');
+    const discLabel = document.getElementById('discountLabel');
+    if (discount > 0) {
+      discEl.style.display = 'inline'; discLabel.style.display = 'inline';
+      discEl.textContent = '-' + fmtMoney(discount);
+    } else {
+      discEl.style.display = 'none'; discLabel.style.display = 'none';
+    }
+  }
+  document.getElementById('serviceSelect').addEventListener('change', updateTotal);
+  document.getElementById('qtyInput').addEventListener('input', updateTotal);
+  document.getElementById('applyCouponBtn').onclick = async () => {
+    const code = document.getElementById('couponInput').value.trim().toUpperCase();
+    const msg = document.getElementById('couponMsg');
+    if (!code) { appliedCoupon = null; updateTotal(); msg.textContent = ''; return; }
+    try {
+      const coupon = await api('/api/coupons/check', { method: 'POST', body: { code } });
+      appliedCoupon = coupon;
+      msg.style.color = 'var(--green)';
+      msg.textContent = coupon.type === 'percent' ? `${coupon.value}% off applied` : `₹${coupon.value} off applied`;
+      updateTotal();
+    } catch (e) {
+      appliedCoupon = null;
+      msg.style.color = 'var(--red)';
+      msg.textContent = e.message;
+      updateTotal();
+    }
+  };
+  document.getElementById('qtyMinus').onclick = () => {
+    const el = document.getElementById('qtyInput');
+    el.value = Math.max(0, Number(el.value) - 100);
+    updateTotal();
+  };
+  document.getElementById('qtyPlus').onclick = () => {
+    const el = document.getElementById('qtyInput');
+    el.value = Number(el.value) + 100;
+    updateTotal();
+  };
+
+  document.getElementById('submitPaidBtn').onclick = async () => {
+    const amt = Number(document.getElementById('topupAmt').value);
+    const errEl = document.getElementById('fundErr');
+    const msgEl = document.getElementById('fundMsg');
+    errEl.textContent = ''; msgEl.textContent = '';
+    if (!(amt > 0)) { errEl.textContent = 'Enter the amount you paid.'; return; }
+    try {
+      await api('/api/fund-requests', { method: 'POST', body: { amount: amt } });
+      msgEl.textContent = 'Submitted! We\'ll confirm your payment and credit your wallet shortly.';
+      document.getElementById('topupAmt').value = '';
+      loadFundRequests();
+    } catch (e) {
+      errEl.textContent = e.message;
+    }
+  };
+
+  async function loadFundRequests() {
+    const { requests } = await api('/api/fund-requests');
+    const host = document.getElementById('fundRequestsBody');
+    const pending = requests.filter(r => r.status === 'pending');
+    if (requests.length === 0) { host.textContent = 'No requests yet.'; return; }
+    host.innerHTML = requests.slice(0, 5).map(r => `
+      <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--line); font-size:13px;">
+        <span>${fmtMoney(r.amount)}</span>
+        <span class="badge ${r.status === 'approved' ? 'completed' : (r.status === 'rejected' ? 'canceled' : 'pending')}">${r.status}</span>
+      </div>
+    `).join('');
+  }
+
+  document.getElementById('addLinkBtn').onclick = async () => {
+    const platform = document.getElementById('linkPlatformInput').value.trim();
+    const url = document.getElementById('linkUrlInput').value.trim();
+    const errEl = document.getElementById('linkErr');
+    errEl.textContent = '';
+    try {
+      await api('/api/me/links', { method: 'POST', body: { platform, url } });
+      document.getElementById('linkPlatformInput').value = '';
+      document.getElementById('linkUrlInput').value = '';
+      loadMyLinks();
+    } catch (e) {
+      errEl.textContent = e.message;
+    }
+  };
+
+  async function loadMyLinks() {
+    const { links } = await api('/api/me/links');
+    const host = document.getElementById('myLinksBody');
+    if (links.length === 0) { host.textContent = 'No links added yet.'; return; }
+    host.innerHTML = links.map(l => `
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); font-size:13px;">
+        <span><b>${l.platform}</b> — <a href="${l.url}" target="_blank" rel="noopener" style="color:var(--green);">${l.url.length > 40 ? l.url.slice(0,40)+'…' : l.url}</a></span>
+        <button class="btn" style="padding:5px 10px; font-size:11.5px;" onclick="removeLink(${l.id})">Remove</button>
+      </div>
+    `).join('');
+  }
+  window.removeLink = async function(id) {
+    await api(`/api/me/links/${id}`, { method: 'DELETE' });
+    loadMyLinks();
+  };
+
+  document.getElementById('placeOrderBtn').onclick = async () => {
+    const svc = currentService();
+    const link = document.getElementById('linkInput').value.trim();
+    const quantity = Number(document.getElementById('qtyInput').value);
+    const errEl = document.getElementById('orderErr');
+    errEl.textContent = '';
+    try {
+      await api('/api/orders', {
+        method: 'POST',
+        body: { service_id: svc.id, link, quantity, coupon_code: appliedCoupon ? appliedCoupon.code : undefined },
+      });
+      const prevLevel = currentUser.level ? currentUser.level.name : null;
+      const user = await getCurrentUser();
+      currentUser = user;
+      document.getElementById('balanceAmt').textContent = fmtMoney(user.balance);
+      document.getElementById('levelBarHost').innerHTML = levelBarHTML(user.level);
+      document.getElementById('linkInput').value = '';
+      document.getElementById('couponInput').value = '';
+      document.getElementById('couponMsg').textContent = '';
+      appliedCoupon = null;
+      updateTotal();
+      loadOrders();
+      fireConfetti();
+      if (user.level && prevLevel && user.level.name !== prevLevel) {
+        showLevelUpToast(user.level);
+      }
+    } catch (e) {
+      errEl.textContent = e.message;
+    }
+  };
+
+  async function loadOrders() {
+    const { orders } = await api('/api/orders');
+    const body = document.getElementById('ordersBody');
+    if (orders.length === 0) {
+      body.innerHTML = '<tr><td colspan="6" class="muted">No orders yet.</td></tr>';
+      return;
+    }
+    body.innerHTML = orders.map(o => `
+      <tr>
+        <td><b>${o.service_name}</b><br><span class="muted" style="font-size:12px;">${o.platform}</span></td>
+        <td style="max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${o.link}</td>
+        <td class="mono">${o.quantity.toLocaleString()}</td>
+        <td class="mono">${fmtMoney(o.total_price)}${o.discount_amount > 0 ? `<br><span class="muted" style="font-size:11px;">${o.coupon_code} −${fmtMoney(o.discount_amount)}</span>` : ''}</td>
+        <td><span class="badge ${o.status}">${o.status}</span></td>
+        <td class="muted" style="font-size:12px;">${o.created_at}</td>
+      </tr>
+    `).join('');
+  }
+
+  init();
+</script>
+</body>
+</html>

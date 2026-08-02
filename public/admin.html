@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin — Social Media Helper</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<nav>
+  <a href="/" class="logo"><span class="dot"></span> <span data-site-name>SOCIAL MEDIA HELPER</span></a>
+  <div class="navlinks"><a href="/dashboard.html">Dashboard</a></div>
+  <div class="navcta" id="navcta"></div>
+</nav>
+<div id="announcementBanner"></div>
+
+<div class="wrap" id="app" style="display:none;">
+  <h2 style="font-size:28px; margin-bottom:24px;">Admin</h2>
+
+  <h3 style="font-size:17px; margin-bottom:12px;">Site settings</h3>
+  <div class="card mb">
+    <p class="muted" style="font-size:12.5px; margin-bottom:18px;">Changes apply live across the whole site — nav brand, banner, accent color, and payment link.</p>
+    <div class="grid-2" style="gap:14px;">
+      <div class="field"><label>Site name</label><input type="text" id="setSiteName"></div>
+      <div class="field"><label>Tagline</label><input type="text" id="setTagline"></div>
+      <div class="field"><label>Accent color</label><input type="color" id="setAccentColor" style="height:44px; padding:4px;"></div>
+      <div class="field"><label>Support contact</label><input type="text" id="setSupportContact"></div>
+      <div class="field" style="grid-column:1 / -1;"><label>Payment link (Razorpay)</label><input type="text" id="setPaymentLink"></div>
+      <div class="field" style="grid-column:1 / -1;"><label>Announcement banner text</label><input type="text" id="setAnnouncementText"></div>
+    </div>
+    <label style="display:flex; align-items:center; gap:8px; font-size:13px; margin:6px 0 18px;">
+      <input type="checkbox" id="setAnnouncementEnabled" style="width:auto;"> Show announcement banner site-wide
+    </label>
+    <div class="error" id="settingsErr"></div>
+    <div class="success" id="settingsMsg"></div>
+    <button class="btn btn-solid" id="saveSettingsBtn">Save settings</button>
+  </div>
+
+  <h3 style="font-size:17px; margin-bottom:12px;">Pending payment requests</h3>
+  <div class="card mb" style="padding:0; overflow-x:auto;">
+    <table>
+      <thead><tr><th>User</th><th>Amount</th><th>Reference</th><th>Submitted</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody id="fundRequestsBody"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+    </table>
+  </div>
+
+  <h3 style="font-size:17px; margin-bottom:12px;">User-submitted account links</h3>
+  <div class="card mb" style="padding:0; overflow-x:auto;">
+    <table>
+      <thead><tr><th>User</th><th>Platform</th><th>Link</th><th>Added</th></tr></thead>
+      <tbody id="linksBody"><tr><td colspan="4" class="muted">Loading…</td></tr></tbody>
+    </table>
+  </div>
+
+  <h3 style="font-size:17px; margin-bottom:12px;">All orders</h3>
+  <div class="card mb" style="padding:0; overflow-x:auto;">
+    <table>
+      <thead><tr><th>User</th><th>Service</th><th>Link</th><th>Qty</th><th>Total</th><th>Status</th><th>Placed</th><th>Update</th></tr></thead>
+      <tbody id="ordersBody"><tr><td colspan="8" class="muted">Loading…</td></tr></tbody>
+    </table>
+  </div>
+
+  <h3 style="font-size:17px; margin-bottom:12px;">Coupons</h3>
+  <div class="card mb">
+    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px;">
+      <input type="text" id="newCouponCode" placeholder="CODE" style="width:140px; text-transform:uppercase;">
+      <select id="newCouponType" style="width:120px;">
+        <option value="percent">% off</option>
+        <option value="flat">₹ off</option>
+      </select>
+      <input type="number" id="newCouponValue" placeholder="Value" style="width:100px;">
+      <input type="number" id="newCouponMaxUses" placeholder="Max uses (blank = ∞)" style="width:170px;">
+      <button class="btn btn-solid" id="createCouponBtn">Create coupon</button>
+    </div>
+    <div class="error" id="couponErr"></div>
+    <table>
+      <thead><tr><th>Code</th><th>Type</th><th>Value</th><th>Used</th><th>Max</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody id="couponsBody"><tr><td colspan="7" class="muted">Loading…</td></tr></tbody>
+    </table>
+  </div>
+
+  <h3 style="font-size:17px; margin-bottom:12px;">Users</h3>
+  <div class="card" style="padding:0; overflow-x:auto;">
+    <table>
+      <thead><tr><th>Email</th><th>Balance</th><th>Level</th><th>Admin</th><th>Joined</th><th>Credit funds</th></tr></thead>
+      <tbody id="usersBody"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="wrap center" id="deniedBox" style="display:none;">
+  <p class="muted">Admin access required.</p>
+  <a href="/dashboard.html" class="btn mt" style="display:inline-block;">Back to dashboard</a>
+</div>
+
+<script src="/app.js"></script>
+<script>
+  const STATUSES = ['pending', 'processing', 'completed', 'partial', 'canceled'];
+
+  async function init() {
+    mountNav();
+    const user = await getCurrentUser().catch(() => null);
+    if (!user || !user.is_admin) {
+      document.getElementById('deniedBox').style.display = 'block';
+      return;
+    }
+    document.getElementById('app').style.display = 'block';
+    loadOrders();
+    loadUsers();
+    loadCoupons();
+    loadSettings();
+    loadFundRequests();
+    loadLinks();
+  }
+
+  async function loadSettings() {
+    const { settings } = await api('/api/admin/settings');
+    document.getElementById('setSiteName').value = settings.site_name || '';
+    document.getElementById('setTagline').value = settings.tagline || '';
+    document.getElementById('setAccentColor').value = settings.accent_color || '#3ECF8E';
+    document.getElementById('setSupportContact').value = settings.support_contact || '';
+    document.getElementById('setPaymentLink').value = settings.payment_link || '';
+    document.getElementById('setAnnouncementText').value = settings.announcement_text || '';
+    document.getElementById('setAnnouncementEnabled').checked = settings.announcement_enabled === '1';
+  }
+
+  document.getElementById('saveSettingsBtn').onclick = async () => {
+    const errEl = document.getElementById('settingsErr');
+    const msgEl = document.getElementById('settingsMsg');
+    errEl.textContent = ''; msgEl.textContent = '';
+    try {
+      await api('/api/admin/settings', {
+        method: 'POST',
+        body: {
+          site_name: document.getElementById('setSiteName').value.trim(),
+          tagline: document.getElementById('setTagline').value.trim(),
+          accent_color: document.getElementById('setAccentColor').value,
+          support_contact: document.getElementById('setSupportContact').value.trim(),
+          payment_link: document.getElementById('setPaymentLink').value.trim(),
+          announcement_text: document.getElementById('setAnnouncementText').value.trim(),
+          announcement_enabled: document.getElementById('setAnnouncementEnabled').checked ? '1' : '0',
+        },
+      });
+      msgEl.textContent = 'Settings saved — refresh any open page to see them applied.';
+      applySiteSettings();
+    } catch (e) {
+      errEl.textContent = e.message;
+    }
+  };
+
+  async function loadFundRequests() {
+    const { requests } = await api('/api/admin/fund-requests');
+    const body = document.getElementById('fundRequestsBody');
+    if (requests.length === 0) { body.innerHTML = '<tr><td colspan="6" class="muted">No requests yet.</td></tr>'; return; }
+    body.innerHTML = requests.map(r => `
+      <tr>
+        <td>${r.email}</td>
+        <td class="mono">${fmtMoney(r.amount)}</td>
+        <td class="muted" style="font-size:12px;">${r.reference || '—'}</td>
+        <td class="muted" style="font-size:12px;">${r.created_at}</td>
+        <td><span class="badge ${r.status === 'approved' ? 'completed' : (r.status === 'rejected' ? 'canceled' : 'pending')}">${r.status}</span></td>
+        <td>
+          ${r.status === 'pending' ? `
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-solid" style="padding:6px 12px; font-size:12px;" onclick="decideFundRequest(${r.id},'approve')">Approve</button>
+              <button class="btn" style="padding:6px 12px; font-size:12px;" onclick="decideFundRequest(${r.id},'reject')">Reject</button>
+            </div>` : '—'}
+        </td>
+      </tr>
+    `).join('');
+  }
+  window.decideFundRequest = async function(id, action) {
+    await api(`/api/admin/fund-requests/${id}/${action}`, { method: 'POST' });
+    loadFundRequests();
+    loadUsers();
+  };
+
+  async function loadLinks() {
+    const { links } = await api('/api/admin/links');
+    const body = document.getElementById('linksBody');
+    if (links.length === 0) { body.innerHTML = '<tr><td colspan="4" class="muted">No links submitted yet.</td></tr>'; return; }
+    body.innerHTML = links.map(l => `
+      <tr>
+        <td>${l.email}</td>
+        <td>${l.platform}</td>
+        <td><a href="${l.url}" target="_blank" rel="noopener" style="color:var(--green);">${l.url.length > 50 ? l.url.slice(0,50)+'…' : l.url}</a></td>
+        <td class="muted" style="font-size:12px;">${l.created_at}</td>
+      </tr>
+    `).join('');
+  }
+
+  async function loadCoupons() {
+    const { coupons } = await api('/api/admin/coupons');
+    const body = document.getElementById('couponsBody');
+    if (coupons.length === 0) {
+      body.innerHTML = '<tr><td colspan="7" class="muted">No coupons yet.</td></tr>';
+      return;
+    }
+    body.innerHTML = coupons.map(c => `
+      <tr>
+        <td class="mono">${c.code}</td>
+        <td>${c.type === 'percent' ? '% off' : '₹ off'}</td>
+        <td class="mono">${c.type === 'percent' ? c.value + '%' : '₹' + c.value}</td>
+        <td class="mono">${c.used_count}</td>
+        <td class="mono">${c.max_uses === null ? '∞' : c.max_uses}</td>
+        <td>${c.active ? '<span class="badge completed">active</span>' : '<span class="badge canceled">disabled</span>'}</td>
+        <td><button class="btn" style="padding:6px 12px; font-size:12.5px;" onclick="toggleCoupon(${c.id})">${c.active ? 'Disable' : 'Enable'}</button></td>
+      </tr>
+    `).join('');
+  }
+
+  window.toggleCoupon = async function(id) {
+    await api(`/api/admin/coupons/${id}/toggle`, { method: 'POST' });
+    loadCoupons();
+  };
+
+  document.getElementById('createCouponBtn').onclick = async () => {
+    const code = document.getElementById('newCouponCode').value.trim();
+    const type = document.getElementById('newCouponType').value;
+    const value = Number(document.getElementById('newCouponValue').value);
+    const maxUsesRaw = document.getElementById('newCouponMaxUses').value.trim();
+    const errEl = document.getElementById('couponErr');
+    errEl.textContent = '';
+    try {
+      await api('/api/admin/coupons', {
+        method: 'POST',
+        body: { code, type, value, max_uses: maxUsesRaw ? Number(maxUsesRaw) : undefined },
+      });
+      document.getElementById('newCouponCode').value = '';
+      document.getElementById('newCouponValue').value = '';
+      document.getElementById('newCouponMaxUses').value = '';
+      loadCoupons();
+    } catch (e) {
+      errEl.textContent = e.message;
+    }
+  };
+
+  async function loadOrders() {
+    const { orders } = await api('/api/admin/orders');
+    const body = document.getElementById('ordersBody');
+    if (orders.length === 0) {
+      body.innerHTML = '<tr><td colspan="8" class="muted">No orders yet.</td></tr>';
+      return;
+    }
+    body.innerHTML = orders.map(o => `
+      <tr>
+        <td>${o.email}</td>
+        <td><b>${o.service_name}</b><br><span class="muted" style="font-size:12px;">${o.platform}</span></td>
+        <td>${o.link ? `<a href="${o.link}" target="_blank" rel="noopener" style="color:var(--green);">${o.link.length > 40 ? o.link.slice(0,40)+'…' : o.link}</a>` : '<span class="muted">—</span>'}</td>
+        <td class="mono">${o.quantity.toLocaleString()}</td>
+        <td class="mono">${fmtMoney(o.total_price)}</td>
+        <td><span class="badge ${o.status}">${o.status}</span></td>
+        <td class="muted" style="font-size:12px;">${o.created_at}</td>
+        <td>
+          <select data-order-id="${o.id}" class="statusSelect" style="width:auto; padding:6px 8px; font-size:12.5px;">
+            ${STATUSES.map(s => `<option value="${s}" ${s === o.status ? 'selected' : ''}>${s}</option>`).join('')}
+          </select>
+        </td>
+      </tr>
+    `).join('');
+    document.querySelectorAll('.statusSelect').forEach(sel => {
+      sel.onchange = async () => {
+        await api(`/api/admin/orders/${sel.dataset.orderId}/status`, { method: 'POST', body: { status: sel.value } });
+      };
+    });
+  }
+
+  async function loadUsers() {
+    const { users } = await api('/api/admin/users');
+    const body = document.getElementById('usersBody');
+    body.innerHTML = users.map(u => `
+      <tr>
+        <td>${u.email}</td>
+        <td class="mono">${fmtMoney(u.balance)}</td>
+        <td>${levelBadgeHTML(u.level)}</td>
+        <td>${u.is_admin ? 'Yes' : '—'}</td>
+        <td class="muted" style="font-size:12px;">${u.created_at}</td>
+        <td>
+          <div style="display:flex; gap:6px;">
+            <input type="number" placeholder="Amount" style="width:100px; padding:6px 8px; font-size:12.5px;" id="credit-${u.id}">
+            <button class="btn" style="padding:6px 12px; font-size:12.5px;" onclick="creditUser(${u.id})">Credit</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  window.creditUser = async function(userId) {
+    const input = document.getElementById(`credit-${userId}`);
+    const amount = Number(input.value);
+    if (!amount) return;
+    await api(`/api/admin/users/${userId}/credit`, { method: 'POST', body: { amount } });
+    input.value = '';
+    loadUsers();
+  };
+
+  init();
+</script>
+</body>
+</html>

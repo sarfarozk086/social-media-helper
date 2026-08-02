@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Social Media Helper — The Social Growth Exchange</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+<style>
+  .hero{ display:grid; grid-template-columns:1.1fr 0.9fr; gap:50px; align-items:center; padding-top:60px; }
+  .hero h1{ font-size:48px; line-height:1.08; font-weight:700; margin-bottom:18px; }
+  .hero h1 .grad{ background:linear-gradient(90deg,var(--green), var(--blue)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .hero p{ color:var(--muted); max-width:460px; line-height:1.6; margin-bottom:26px; }
+  .eyebrow{ font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--green); letter-spacing:0.08em; display:flex; align-items:center; gap:8px; margin-bottom:20px; }
+  .eyebrow::before{ content:''; width:16px; height:1px; background:var(--green); }
+  .tabs{ display:flex; gap:10px; margin-bottom:22px; flex-wrap:wrap; }
+  .tab{ font-family:'IBM Plex Mono', monospace; font-size:13px; padding:9px 16px; border-radius:999px; border:1px solid var(--line-strong); color:var(--muted); cursor:pointer; background:var(--panel); }
+  .tab.active{ background:var(--text); color:var(--ink); border-color:var(--text); font-weight:600; }
+  .book{ border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  .book-row{ display:grid; grid-template-columns:2.2fr 1fr 1fr 1fr auto; gap:10px; padding:14px 18px; align-items:center; border-bottom:1px solid var(--line); font-size:13.5px; }
+  .book-row.head{ background:var(--panel-2); font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--muted); text-transform:uppercase; }
+  .book-row:last-child{ border-bottom:none; }
+  .svc-name b{ display:block; }
+  .svc-name span{ font-size:11px; color:var(--muted); font-family:'IBM Plex Mono', monospace; }
+  .speed-tag{ font-family:'IBM Plex Mono', monospace; font-size:11px; padding:4px 9px; border-radius:6px; width:fit-content; }
+  .speed-fast{ background:rgba(62,207,142,0.12); color:var(--green); }
+  .speed-med{ background:rgba(245,166,35,0.12); color:var(--amber); }
+  .speed-slow{ background:rgba(91,141,239,0.12); color:var(--blue); }
+  @media (max-width: 900px){ .hero{ grid-template-columns:1fr; } .book-row{ grid-template-columns:2fr 1fr 1fr; } .book-row .hide-mobile{ display:none; } }
+</style>
+</head>
+<body>
+<nav>
+  <div class="logo"><span class="dot"></span> <span data-site-name>SOCIAL MEDIA HELPER</span></div>
+  <div class="navlinks">
+    <a href="#exchange">Exchange</a>
+    <a href="/dashboard.html">Dashboard</a>
+  </div>
+  <div class="navcta" id="navcta"></div>
+</nav>
+<div id="announcementBanner">🎉 Use code WELCOME10 for 10% off your first order · Refer a friend for ₹50 · Top up ₹1,000+ for a free bonus</div>
+
+<section class="hero">
+  <div>
+    <div class="eyebrow">LIVE MARKET · REAL BACKEND</div>
+    <h1>Trade attention<br>on a <span class="grad">market that<br>never closes.</span></h1>
+    <p>Social Media Helper is a working exchange for social proof — followers, views, likes and engagement across every major platform. Create an account, add funds, and place an order.</p>
+    <div style="display:flex; gap:14px;">
+      <a href="/register.html" class="btn btn-solid">Create free account</a>
+      <a href="#exchange" class="btn">Browse the exchange</a>
+    </div>
+  </div>
+  <div class="card">
+    <div class="mono" style="font-size:12px; color:var(--muted); margin-bottom:14px;">HOW ORDERS WORK</div>
+    <ol style="padding-left:18px; color:var(--muted); font-size:14px; line-height:2;">
+      <li>Sign up and add funds to your balance</li>
+      <li>Pick a listing below, enter your link and quantity</li>
+      <li>Your order is queued and status updates on your dashboard</li>
+    </ol>
+  </div>
+</section>
+
+<section id="exchange">
+  <h2 style="font-size:30px; margin-bottom:8px;">The exchange floor</h2>
+  <p class="muted mb">Live listings pulled from the order book, priced per 1,000 units.</p>
+  <div class="tabs" id="platformTabs"></div>
+  <div class="book" id="bookBody"><p class="muted" style="padding:20px;">Loading listings…</p></div>
+</section>
+
+<div class="toast" id="toast" style="position:fixed; bottom:26px; left:50%; transform:translateX(-50%) translateY(20px); background:var(--text); color:var(--ink); padding:13px 22px; border-radius:9px; font-size:13.5px; font-weight:600; z-index:99; opacity:0; transition:all .25s ease; pointer-events:none;"></div>
+
+<script src="/app.js"></script>
+<script>
+  mountNav();
+
+  let SERVICES = [];
+  let platforms = [];
+  let activePlatform = null;
+  const SPEED_LABEL = { fast:"~15 min start", med:"1–3 hr start", slow:"6–24 hr start" };
+
+  async function load() {
+    const { services } = await api('/api/services');
+    SERVICES = services;
+    platforms = [...new Set(services.map(s => s.platform))];
+    activePlatform = platforms[0];
+    buildTabs();
+    buildBook();
+  }
+
+  function buildTabs() {
+    document.getElementById('platformTabs').innerHTML = platforms.map(p =>
+      `<div class="tab ${p === activePlatform ? 'active' : ''}" onclick="selectPlatform('${p}')">${p}</div>`
+    ).join('');
+  }
+  window.selectPlatform = function(p) {
+    activePlatform = p;
+    buildTabs();
+    buildBook();
+  };
+
+  function buildBook() {
+    const rows = SERVICES.filter(s => s.platform === activePlatform);
+    const head = `<div class="book-row head"><div>Listing</div><div>Symbol</div><div>Price / 1k</div><div class="hide-mobile">Delivery</div><div></div></div>`;
+    const body = rows.map(s => {
+      const speedClass = s.speed === 'fast' ? 'speed-fast' : (s.speed === 'med' ? 'speed-med' : 'speed-slow');
+      return `<div class="book-row">
+        <div class="svc-name"><b>${s.name}</b><span title="${s.full_label.replace(/"/g,'&quot;')}">${s.full_label.length > 70 ? s.full_label.slice(0,70) + '…' : s.full_label}</span></div>
+        <div class="mono">${s.platform_sym}-${s.sym}</div>
+        <div class="mono">₹${s.price_per_1000.toFixed(2)}</div>
+        <div class="hide-mobile"><span class="speed-tag ${speedClass}">${SPEED_LABEL[s.speed]}</span></div>
+        <a href="/dashboard.html?service=${s.id}" class="btn">Order</a>
+      </div>`;
+    }).join('');
+    document.getElementById('bookBody').innerHTML = head + body;
+  }
+
+  load().catch(() => {
+    document.getElementById('bookBody').innerHTML = '<p class="muted" style="padding:20px;">Could not load listings. Is the server running?</p>';
+  });
+</script>
+</body>
+</html>
